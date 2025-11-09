@@ -66,6 +66,8 @@ public class NodeManager {
                     
                         return null;
                     
+                    }
+                    
                     """;
 
             rhino.evaluateString(scope, moduleSystem, "moduleSystem.js", 1, null);

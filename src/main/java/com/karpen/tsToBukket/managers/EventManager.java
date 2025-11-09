@@ -55,8 +55,7 @@ public class EventManager {
                 Class<? extends Event> eventClass = (Class<? extends Event>) Class.forName(pkg + simpleName);
                 eventClasses.put(simpleName, eventClass);
                 return;
-            } catch (ClassNotFoundException e) {
-                throw new ClassNotFoundException();
+            } catch (ClassNotFoundException ignore) {
             }
         }
 
