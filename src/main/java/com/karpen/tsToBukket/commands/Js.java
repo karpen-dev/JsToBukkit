@@ -1,6 +1,7 @@
 package com.karpen.tsToBukket.commands;
 
 import com.karpen.tsToBukket.TsToBukket;
+import lombok.Getter;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -18,14 +19,18 @@ import java.util.Objects;
 public class Js implements CommandExecutor, TabCompleter {
 
     private TsToBukket plugin;
+
+    @Getter
     private Map<String, Scriptable> scripts;
+
     private Configuration config;
     private Scriptable scriptable;
 
-    public Js(TsToBukket plugin, Scriptable scriptable, Map<String, Scriptable> scripts) {
-        this.plugin = plugin;
+    public Js(Scriptable scriptable, Map<String, Scriptable> scripts) {
         this.scriptable = scriptable;
         this.scripts = scripts;
+
+        plugin = TsToBukket.getInstance();
 
         plugin.saveDefaultConfig();
 
@@ -49,7 +54,7 @@ public class Js implements CommandExecutor, TabCompleter {
         switch (args[0].toLowerCase()) {
             case "reload":
                 config = plugin.getConfig();
-                plugin.loadAllScripts(scriptable);
+                plugin.getNodeManager().loadAllScripts(scriptable);
 
                 break;
             case "reloadscript":
@@ -59,7 +64,7 @@ public class Js implements CommandExecutor, TabCompleter {
                     break;
                 }
 
-                plugin.loadScript(new File(plugin.getDataFolder() + "\\" + args[1]), scriptable);
+                plugin.getNodeManager().loadScript(new File(plugin.getDataFolder() + "\\" + args[1]), scriptable);
 
                 break;
         }
