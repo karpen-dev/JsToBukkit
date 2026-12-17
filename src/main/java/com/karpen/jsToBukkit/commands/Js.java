@@ -1,6 +1,8 @@
-package com.karpen.tsToBukket.commands;
+package com.karpen.jsToBukkit.commands;
 
-import com.karpen.tsToBukket.TsToBukket;
+import com.karpen.jsToBukkit.JsToBukkit;
+import com.karpen.jsToBukkit.core.JsLoader;
+import lombok.RequiredArgsConstructor;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -15,25 +17,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+@RequiredArgsConstructor
 public class Js implements CommandExecutor, TabCompleter {
 
-    private TsToBukket plugin;
-    private Map<String, Scriptable> scripts;
-    private Configuration config;
-    private Scriptable scriptable;
-
-    public Js(TsToBukket plugin, Scriptable scriptable, Map<String, Scriptable> scripts) {
-        this.plugin = plugin;
-        this.scriptable = scriptable;
-        this.scripts = scripts;
-
-        plugin.saveDefaultConfig();
-
-        config = plugin.getConfig();
-    }
+    private final JsToBukkit plugin;
+    private final JsLoader jsLoader;
+    private final Scriptable scriptable;
+    private final Map<String, Scriptable> scripts;
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        Configuration config = plugin.getConfig();
+
         if (args.length < 1) {
             sender.sendMessage(ChatColor.translateAlternateColorCodes('&', Objects.requireNonNull(config.getString("msg.args"))));
 
@@ -49,7 +44,7 @@ public class Js implements CommandExecutor, TabCompleter {
         switch (args[0].toLowerCase()) {
             case "reload":
                 config = plugin.getConfig();
-                plugin.loadAllScripts(scriptable);
+                jsLoader.loadAllScripts(scriptable);
 
                 break;
             case "reloadscript":
@@ -59,7 +54,7 @@ public class Js implements CommandExecutor, TabCompleter {
                     break;
                 }
 
-                plugin.loadScript(new File(plugin.getDataFolder() + "\\" + args[1]), scriptable);
+                jsLoader.loadScript(new File(plugin.getDataFolder() + "\\" + args[1]), scriptable);
 
                 break;
         }

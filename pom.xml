@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.karpen</groupId>
-    <artifactId>TsToBukket</artifactId>
+    <artifactId>JsToBukkit</artifactId>
     <version>1.0</version>
     <packaging>jar</packaging>
 
-    <name>TsToBukket</name>
+    <name>JsToBukkit</name>
 
     <properties>
         <java.version>21</java.version>
@@ -90,6 +90,13 @@
             <groupId>io.methvin</groupId>
             <artifactId>directory-watcher</artifactId>
             <version>0.15.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.48</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 </project>

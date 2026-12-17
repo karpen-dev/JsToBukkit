@@ -1,6 +1,6 @@
-name: TsToBukket
+name: JsToBukkit
 version: '1.0'
-main: com.karpen.tsToBukket.TsToBukket
+main: com.karpen.jsToBukkit.JsToBukkit
 api-version: '1.21'
 
 commands:
