@@ -1,90 +1,112 @@
 package com.karpen.jsToBukkit.core;
 
 import com.karpen.jsToBukkit.JsToBukkit;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.mozilla.javascript.Context;
-import org.mozilla.javascript.Function;
-import org.mozilla.javascript.Scriptable;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
-public class JsLoader {
-    private final Context rhino;
+public final class JsLoader {
+
     private final JsToBukkit plugin;
+    private final JsEnvironment env;
+    private final Map<String, JsScript> scripts = new LinkedHashMap<>();
 
-    @Getter
-    private final Map<String, Scriptable> loadedScripts = new HashMap<>();
+    public synchronized void loadAll() {
+        List<String> names = available();
+        if (names.isEmpty()) {
+            plugin.getLogger().info("No scripts found in " + plugin.getDataFolder().getPath()
+                    + " - drop .js files there (see the examples folder).");
 
-    public void loadAllScripts(Scriptable sharedScope) {
-        File[] jsFiles = plugin.getDataFolder().listFiles((dir, name) -> name.endsWith(".js"));
-
-        if (jsFiles == null) {
-            plugin.getLogger().warning("Scripts folder not found!");
             return;
         }
 
-        for (File jsFile : jsFiles) {
-            loadScript(jsFile, sharedScope);
+        for (String name : names) {
+            load(name);
         }
     }
 
-    public void unload() {
-        loadedScripts.forEach((name, scope) -> {
-            try {
-                Object onDisable = scope.get("onDisable", scope);
-                if (onDisable instanceof Function) {
-                    ((Function)onDisable).call(rhino, scope, scope, new Object[]{});
-                }
-            } catch (Exception e) {
-                plugin.getLogger().warning("Error with onDisable " + name + ": " + e.getMessage());
-            }
-        });
-    }
+    public synchronized void unloadAll() {
+        List<String> names = new ArrayList<>(scripts.keySet());
+        Collections.reverse(names);
 
-    public void loadScript(File jsFile, Scriptable sharedScope) {
-        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(jsFile), StandardCharsets.UTF_8)) {
-            Scriptable scope = rhino.newObject(sharedScope);
-            scope.setPrototype(sharedScope);
-            scope.setParentScope(null);
-
-            String scriptContent = new BufferedReader(reader).lines()
-                    .collect(Collectors.joining("\n"));
-
-            String wrappedScript = "(function() {\n" + scriptContent + "\n})();";
-
-            rhino.evaluateString(scope, wrappedScript, jsFile.getName(), 1, null);
-
-            Object onEnable = scope.get("onEnable", scope);
-            if (onEnable instanceof Function) {
-                ((Function)onEnable).call(rhino, scope, scope, new Object[]{});
-            }
-
-            loadedScripts.put(jsFile.getName(), scope);
-            plugin.getLogger().info("Script loaded: " + jsFile.getName());
-
-        } catch (Exception e) {
-            plugin.getLogger().severe("Script load error (" + jsFile.getName() + "): " + e.getMessage());
+        for (String name : names) {
+            unload(name);
         }
     }
 
-    private String readResourceFile(String filename) {
-        try (InputStream is = plugin.getResource(filename);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
-            StringBuilder content = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                content.append(line).append("\n");
-            }
-            return content.toString();
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to read resource file: " + filename);
-            return "";
+    public synchronized void reloadAll() {
+        unloadAll();
+        loadAll();
+    }
+
+    public synchronized boolean load(String name) {
+        File file = fileOf(name);
+        if (file == null || !file.isFile()) {
+            return false;
         }
+
+        unload(name);
+
+        JsScript script = new JsScript(plugin, env, file, name);
+        if (script.load()) {
+            scripts.put(name, script);
+            return true;
+        }
+
+        return false;
+    }
+
+    public synchronized void unload(String name) {
+        JsScript script = scripts.remove(name);
+
+        if (script == null) {
+            return;
+        }
+
+        script.unload();
+    }
+
+    public synchronized boolean reload(String name) {
+        return load(name);
+    }
+
+    public synchronized boolean isLoaded(String name) {
+        return scripts.containsKey(name);
+    }
+
+    public synchronized List<String> loaded() {
+        return new ArrayList<>(scripts.keySet());
+    }
+
+    public List<String> available() {
+        File[] files = plugin.getDataFolder().listFiles((dir, n) -> n.endsWith(".js") && new File(dir, n).isFile());
+
+        if (files == null) {
+            return new ArrayList<>();
+        }
+
+        String[] names = Arrays.stream(files).map(File::getName).sorted().toArray(String[]::new);
+
+        return new ArrayList<>(Arrays.asList(names));
+    }
+
+    public static String normalizeName(String name) {
+        if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\") || name.contains("..")) {
+            return null;
+        }
+
+        return name.endsWith(".js") ? name : name + ".js";
+    }
+
+    private File fileOf(String name) {
+        String n = normalizeName(name);
+        return n == null ? null : new File(plugin.getDataFolder(), n);
     }
 }

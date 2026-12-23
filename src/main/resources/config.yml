@@ -1,7 +1,3 @@
-# Javascript to bukkit compiler
-# Github - https://github.com/karpen-dev/JsToBukkit
-# Get latest version - https://github.com/karpen-dev/JsToBukkit/releases
-
 # This plugin have one permission
 # jstobukkit.*
 
@@ -11,10 +7,17 @@ msg:
   # Errors
 
   # Error args msg
-  args: "&cUnknown command, use /js <reload - reload all scripts and config | reloadscript <script name.js> - reload script >"
+  args: "&cUnknown command, use /js <reload - reload all scripts and config | reloadscript <script name.js> - reload script | load <script> | unload <script> | list>"
 
   # Not available
   perms: "&cYou can't using this."
+
+  # Shown to the sender when a script command throws an error
+  error: "&cAn error occurred while running this command."
+
+  # %script% - script name
+  script-not-found: "&cScript %script% not found"
+  script-failed: "&cFailed to load %script%, see the console"
 
   # Infos
 
@@ -25,3 +28,8 @@ msg:
   # %script% - script name
   script-reloaded: "&aSuccess reloaded %script%"
 
+  # %script% - script name
+  script-unloaded: "&aUnloaded %script%"
+
+  # %count% - number of scripts, %scripts% - their names
+  list: "&aLoaded scripts (%count%): &f%scripts%"

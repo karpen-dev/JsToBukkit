@@ -1,33 +1,30 @@
-declare const plugin: any;
-declare const logger: any;
-declare function onEvent(eventName: string, callback: (event: any) => void): void;
+// Example TypeScript script. Build with `npm run build`, then copy dist/simpleplugin.js
+// into plugins/JsToBukkit/ and run /js reloadscript simpleplugin.js
 
-interface PlayerEvent {
-    getPlayer(): {
-        getName(): string;
-        sendMessage(message: string): void;
-        teleport(location: any): void;
-    };
-}
+plugin.onEvent("PlayerJoinEvent", (event) => {
+    const player = event.getPlayer();
+    player.sendMessage(plugin.color("&aWelcome to the server, " + player.getName() + "!"));
+});
 
-interface PlayerJoinEvent extends PlayerEvent {
-    setJoinMessage(message: string): void;
-}
+plugin.onEvent("BlockBreakEvent", (event) => {
+    if (event.getBlock().getType() == Material.BEDROCK) {
+        event.setCancelled(true);
+    }
+}, { priority: "HIGH", ignoreCancelled: true });
 
-interface PlayerQuitEvent extends PlayerEvent {
-    setQuitMessage(message: string): void;
-}
+plugin.onCommand("tsplugin", (cmd) => {
+    cmd.sender.sendMessage("TypeScript command works! args: " + cmd.args.join(" "));
+    return true;
+}, {
+    description: "Command from TypeScript",
+    aliases: ["tsp"],
+    tabComplete: (cmd) => ["hello", "world"]
+});
 
-function onEnable() {
+plugin.onEnable(() => {
     logger.info("SimplePlugin enabled!");
+});
 
-    onEvent("PlayerJoinEvent", (event: PlayerJoinEvent) => {
-        const player = event.getPlayer();
-        player.sendMessage("Welcome to server!");
-    });
-
-}
-
-function onDisable() {
+plugin.onDisable(() => {
     logger.info("SimplePlugin disabled!");
-}
+});

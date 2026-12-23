@@ -1,89 +1,135 @@
 package com.karpen.jsToBukkit.core;
 
 import com.karpen.jsToBukkit.JsToBukkit;
-import com.karpen.jsToBukkit.commands.Js;
+import com.karpen.jsToBukkit.core.command.JsCommands;
+import com.karpen.jsToBukkit.core.event.JsEvents;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.mozilla.javascript.*;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.ContextFactory;
+import org.mozilla.javascript.Function;
+import org.mozilla.javascript.RhinoException;
+import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.logging.Level;
 
 @RequiredArgsConstructor
-public class JsEnvironment {
-    private Context rhino;
-    private Scriptable sharedScope;
+public final class JsEnvironment {
 
     private final JsToBukkit plugin;
+    private final Object lock = new Object();
 
     @Getter
-    private JsCommands jsCommands;
+    private ContextFactory factory;
 
-    private JsEvents jsEvents;
-    private JsLoader jsLoader;
+    @Getter
+    private Scriptable sharedScope;
 
-    public void initJsEnvironment() {
-        rhino = Context.enter();
-        rhino.setLanguageVersion(Context.VERSION_ES6);
+    @Getter
+    private String initSource;
 
-        sharedScope = rhino.initStandardObjects();
+    @Getter
+    private JsEvents events;
 
-        jsCommands = new JsCommands(plugin, rhino);
-        jsEvents = new JsEvents(plugin, rhino);
-        jsLoader = new JsLoader(rhino, plugin);
+    @Getter
+    private JsCommands commands;
 
-        jsEvents.registerCommonEvents();
+    @Getter
+    private JsLoader loader;
 
-        initNodeJsEnvironment();
+    public void start() {
+        initSource = readResource("init.js");
 
-        jsLoader.loadAllScripts(sharedScope);
+        final ClassLoader classLoader = plugin.getClass().getClassLoader();
+        factory = new ContextFactory() {
+            @Override
+            protected Context makeContext() {
+                Context cx = super.makeContext();
+                cx.setLanguageVersion(Context.VERSION_ES6);
+                cx.setOptimizationLevel(-1);
+                cx.setApplicationClassLoader(classLoader);
+                return cx;
+            }
+        };
 
-        Js mainCommand = new Js(plugin, jsLoader, sharedScope, jsLoader.getLoadedScripts());
-        plugin.registerMainCommand(mainCommand, mainCommand);
+        sharedScope = run(Context::initStandardObjects);
+
+        events = new JsEvents(plugin, this);
+        commands = new JsCommands(plugin, this);
+        loader = new JsLoader(plugin, this);
+
+        loader.loadAll();
     }
 
     public void shutdown() {
-        jsLoader.unload();
-        jsEvents.clearHandlers();
+        if (loader != null) {
+            loader.unloadAll();
+        }
 
-        Context.exit();
+        if (events != null) {
+            events.clear();
+        }
+
+        if (commands != null) {
+            commands.unregisterAll();
+        }
     }
 
-    private void initNodeJsEnvironment() {
-        try {
-            ScriptableObject pluginApi = new NativeObject();
+    public <T> T run(JsAction<T> action) {
+        synchronized (lock) {
+            Context cx = factory.enterContext();
+            try {
+                return action.run(cx);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e.getMessage(), e);
+            } finally {
+                Context.exit();
+            }
+        }
+    }
 
-            ScriptableObject.putProperty(pluginApi, "onEvent", new BaseFunction() {
-                public Object call(Context cx, Scriptable caller, Scriptable thisObj, Object[] args) {
-                    if (args.length >= 2) {
-                        jsEvents.registerEvent(args[0].toString(), (Function)args[1]);
-                    }
-                    return Undefined.instance;
-                }
-            });
+    public void invoke(Function fn, Object... args) {
+        run(cx -> {
+            Scriptable scope = ScriptableObject.getTopLevelScope(fn);
+            Object[] jsArgs = new Object[args.length];
 
-            ScriptableObject.putProperty(pluginApi, "onCommand", new BaseFunction() {
-                public Object call(Context cx, Scriptable caller, Scriptable thisObj, Object[] args) {
-                    if (args.length >= 2) {
-                        jsCommands.registerJsCommand(args[0].toString(), (Function)args[1]);
-                    }
-                    return Undefined.instance;
-                }
-            });
+            for (int i = 0; i < args.length; i++) {
+                jsArgs[i] = Context.javaToJS(args[i], scope);
+            }
 
-            ScriptableObject.putProperty(pluginApi, "logger", plugin.getLogger());
-            ScriptableObject.putProperty(sharedScope, "__pluginAPI__", pluginApi);
+            return fn.call(cx, scope, scope, jsArgs);
+        });
+    }
 
-            //
-            // TODO: fix it
-            //
-            String moduleSystem =   "var plugin = __pluginAPI__;\n" +
-                                    "function require(module) {\n" +
-                                    "    if (module === 'plugin') return __pluginAPI__;\n" +
-                                    "    return null;\n" +
-                                    "}";
+    public void report(String where, Throwable t) {
+        plugin.getLogger().severe(where + ": " + t.getMessage());
 
-            rhino.evaluateString(sharedScope, moduleSystem, "moduleSystem.js", 1, null);
+        if (t instanceof RhinoException) {
+            String stack = ((RhinoException) t).getScriptStackTrace();
 
-        } catch (Exception e) {
-            plugin.getLogger().severe("Error initializing JS environment: " + e.getMessage());
+            if (stack != null && !stack.isEmpty()) {
+                plugin.getLogger().severe(stack);
+            }
+        } else {
+            plugin.getLogger().log(Level.SEVERE, "Stack trace", t);
+        }
+    }
+
+    private String readResource(String name) {
+        try (InputStream in = plugin.getResource(name)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing bundled resource: " + name);
+            }
+
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read bundled resource " + name, e);
         }
     }
 }

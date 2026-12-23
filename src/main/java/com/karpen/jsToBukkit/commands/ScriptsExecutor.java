@@ -1,6 +1,6 @@
 package com.karpen.jsToBukkit.commands;
 
-import com.karpen.jsToBukkit.core.JsCommands;
+import com.karpen.jsToBukkit.core.command.JsCommands;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;

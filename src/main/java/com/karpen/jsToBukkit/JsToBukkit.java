@@ -1,13 +1,15 @@
 package com.karpen.jsToBukkit;
 
+import com.karpen.jsToBukkit.commands.Js;
 import com.karpen.jsToBukkit.core.JsEnvironment;
-import org.bukkit.command.*;
+import org.bukkit.ChatColor;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.checkerframework.checker.nullness.qual.NonNull;
 
-import java.util.Objects;
+import java.io.File;
+import java.util.logging.Level;
 
-public final class JsToBukkit extends JavaPlugin implements CommandExecutor {
+public final class JsToBukkit extends JavaPlugin {
 
     private JsEnvironment jsEnvironment;
 
@@ -15,25 +17,40 @@ public final class JsToBukkit extends JavaPlugin implements CommandExecutor {
     public void onEnable() {
         saveDefaultConfig();
 
+        if (!getDataFolder().exists()) {
+            getDataFolder().mkdirs();
+        }
+
+        if (!new File(getDataFolder(), "examples/example.js").exists()) {
+            saveResource("examples/example.js", false);
+        }
+
         jsEnvironment = new JsEnvironment(this);
-        jsEnvironment.initJsEnvironment();
+
+        Js mainCommand = new Js(this, jsEnvironment);
+        PluginCommand command = getCommand("js");
+
+        if (command != null) {
+            command.setExecutor(mainCommand);
+            command.setTabCompleter(mainCommand);
+        }
+
+        try {
+            jsEnvironment.start();
+        } catch (Throwable t) {
+            getLogger().log(Level.SEVERE, "Failed to start the JavaScript runtime", t);
+            getServer().getPluginManager().disablePlugin(this);
+        }
     }
 
     @Override
     public void onDisable() {
-        jsEnvironment.shutdown();
-    }
-
-    @Override
-    public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, String @NonNull [] args) {
-        if (jsEnvironment != null && jsEnvironment.getJsCommands() != null) {
-            return jsEnvironment.getJsCommands().onCommandExecuted(command, sender, label, args);
+        if (jsEnvironment != null) {
+            jsEnvironment.shutdown();
         }
-        return false;
     }
 
-    public <C extends CommandExecutor, T extends TabCompleter> void registerMainCommand(C executor, T completer) {
-        Objects.requireNonNull(getCommand("js")).setExecutor(executor);
-        Objects.requireNonNull(getCommand("js")).setTabCompleter(completer);
+    public String message(String key, String fallback) {
+        return ChatColor.translateAlternateColorCodes('&', getConfig().getString("msg." + key, fallback));
     }
 }

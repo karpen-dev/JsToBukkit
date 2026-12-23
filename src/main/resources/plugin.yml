@@ -1,9 +1,17 @@
 name: JsToBukkit
-version: '1.0'
+version: '${project.version}'
 main: com.karpen.jsToBukkit.JsToBukkit
 api-version: '1.21'
+description: Run JavaScript files as Bukkit plugins
+author: karpen
 
 commands:
   js:
-    using: /js
+    description: Manage JavaScript scripts
+    usage: /js <reload|reloadscript|load|unload|list>
     permission: "jstobukkit.*"
+
+permissions:
+  jstobukkit.*:
+    description: Allows managing JsToBukkit scripts
+    default: op
